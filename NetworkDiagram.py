@@ -6,7 +6,9 @@
 # Ask user if there is a custom file
 importHostsFile = input("Should the script import clients specified in 'hosts' file? (y/n)").lower().strip()
 # Should we append something at the end of the interface name for WireGuard interfaces
-WGInterfaceSuffix = input("Should WireGuard interfaces have a suffix at the end of the name? E.g. '-WG'. (Write y/n or your custom suffix)")
+WGInterfaceSuffix = input("Should WireGuard interfaces have a suffix at the end of the name? E.g. '-WG'. (Write y/n or your custom suffix)").strip()
+# Lowercased copy used only for the y/n/yes/no comparisons, so a custom suffix keeps its original casing
+WGInterfaceSuffixLower = WGInterfaceSuffix.lower()
 
 # Define interfaces and hosts as empty nested lists
 
@@ -20,9 +22,6 @@ hosts = [[]]
 
 temporaryInterfaceList = ["","","","","","",""]
 temporaryHostList = ["","","","","",""]
-
-interfaceNumber = -1
-hostNumber = -1
 
 # Used when reading network file
 interfaceNameFound = 0
@@ -45,34 +44,33 @@ hostIPFound = 0
 sortKey = 0
 hostType = 0
 
+# Zero-pad an IP octet to a fixed width of 3 digits. Padding to a fixed width is required
+# whenever octets are concatenated, otherwise different subnets can produce the same string
+# (e.g. unpadded "1"+"2"+"34" == "1"+"23"+"4" == "1234", even though 1.2.34.x and 1.23.4.x
+# are unrelated networks).
+def padOctet(octet):
+    return str(octet).zfill(3)
+
 # sortKey is a parameter associated with every client. It's used to display clients in numerical order in the diagram
 # E.g. a client with IP 192.168.1.50 would get the sortKey 192168001050, 10.0.0.2 would be 10000000002.
-def generateSortKey(input):
-    thisIPSplittedAndStandardized = ["","","",""]
-    for count, x in enumerate(input):
-        match len(x):
-            case 1:
-                x = "00" + str(x)
-            case 2:
-                x = "0" + str(x)
-        thisIPSplittedAndStandardized[count]=x
-        # sortKey will be an int with the IP of the network interface
-        sortKey = int(str(thisIPSplittedAndStandardized[0]) + str(thisIPSplittedAndStandardized[1]) + str(thisIPSplittedAndStandardized[2]) + str(thisIPSplittedAndStandardized[3]))
-    return sortKey
+def generateSortKey(octets):
+    return int("".join(padOctet(octet) for octet in octets))
+
+# Used to match hosts to the network they belong to (assumes /24 subnets)
+def buildOctetKey(octets):
+    return "".join(padOctet(octet) for octet in octets[:3])
 
 # Read network config file
 with open("network", "r") as networkFile:
     # Read line by line
     intputFileNetwork = networkFile.read()
-    lines = intputFileNetwork.split('\n')
+    lines = intputFileNetwork.splitlines()
 
     # Look for interfaces, add them to temporary list
     for thisLine in lines:
         # Find interface name / network name
         stringPositionOfInterface = thisLine.find("config interface")
         if stringPositionOfInterface == 0:
-            # If line has been found, first increment counter to make sure details on following lines are associated with this interface
-            interfaceNumber += 1
             lineLength = len(thisLine)
             thisInterfaceName = thisLine[18:lineLength-1]
             # Read interface name into temporary list
@@ -88,7 +86,7 @@ with open("network", "r") as networkFile:
             temporaryInterfaceList[1] = thisIP
             thisIPSplitted = thisIP.split('.')
             # thisIPSplitted[0/1/2/3] now contains the four octests of the interface IP
-            firstThreeOctets = thisIPSplitted[0] + thisIPSplitted[1] + thisIPSplitted[2]
+            firstThreeOctets = buildOctetKey(thisIPSplitted)
             temporaryInterfaceList[2] = firstThreeOctets
             sortKey = generateSortKey(thisIPSplitted)
             temporaryInterfaceList[5] = sortKey
@@ -142,23 +140,24 @@ with open("network", "r") as networkFile:
             temporaryInterfaceList[1] = thisAddress
             thisAddressSplitted = thisAddress.split('.')
 
-            # WireGuard interface might have /32 at the end, remove that as it causes problems for the sortKey
-            stringPositionOfSlash32 = thisAddressSplitted[3].find("/")
-            if stringPositionOfSlash32 != -1:
-                thisAddressSplitted[3] = (thisAddressSplitted[3])[:-3]
-            
+            # WireGuard interface might have a CIDR suffix (e.g. /32) at the end, remove that as it causes problems for the sortKey
+            stringPositionOfSlash = thisAddressSplitted[3].find("/")
+            if stringPositionOfSlash != -1:
+                thisAddressSplitted[3] = thisAddressSplitted[3][:stringPositionOfSlash]
+
             sortKey = generateSortKey(thisAddressSplitted)
             temporaryInterfaceList[5] = sortKey
-            firstThreeOctets = thisAddressSplitted[0] + thisAddressSplitted[1] + thisAddressSplitted[2]
-            temporaryInterfaceList[2] = firstThreeOctets      
+            firstThreeOctets = buildOctetKey(thisAddressSplitted)
+            temporaryInterfaceList[2] = firstThreeOctets
             interfaceWGAddressFound = 1 #This might cause problems if other protocols use the phrase "list addresses"   
 
         stringPositionOfWireGuardClient = thisLine.find("config wireguard")
         if stringPositionOfWireGuardClient != -1:
             textblockIsWireGuardClient = 1
-            # We need to read the name of the WireGuard interface to be able to correctly match peers to interfaces
-            lineLength = len(thisLine)
-            interfaceNameLinkedToThisWGClient = thisLine[17:lineLength] 
+            # We need to read the name of the WireGuard interface to be able to correctly match peers to interfaces.
+            # The line is "config wireguard_<ifname>", optionally followed by a quoted section name
+            # (e.g. "config wireguard_wg0 'Peer1'") -- only the "wg0" part should be kept.
+            interfaceNameLinkedToThisWGClient = thisLine[17:].split()[0]
             temporaryHostList[4] = interfaceNameLinkedToThisWGClient
             temporaryHostList[5] = "wg"
 
@@ -179,13 +178,13 @@ with open("network", "r") as networkFile:
             thisWGClientIP = thisLine[19:lineLength-1]
             temporaryHostList[1] = thisWGClientIP
             thisWGClientIPSplitted = thisWGClientIP.split('.')
-            firstThreeOctets = thisWGClientIPSplitted[0] + thisWGClientIPSplitted[1] + thisWGClientIPSplitted[2]
+            firstThreeOctets = buildOctetKey(thisWGClientIPSplitted)
             temporaryHostList[2] = firstThreeOctets
 
-            # WireGuard allowed ips might have /32 at the end, remove that as it causes problems for the sortKey
-            stringPositionOfSlash32 = thisWGClientIPSplitted[3].find("/")
-            if stringPositionOfSlash32 != -1:
-                thisWGClientIPSplitted[3] = (thisWGClientIPSplitted[3])[:-3]
+            # WireGuard allowed ips might have a CIDR suffix (e.g. /32) at the end, remove that as it causes problems for the sortKey
+            stringPositionOfSlash = thisWGClientIPSplitted[3].find("/")
+            if stringPositionOfSlash != -1:
+                thisWGClientIPSplitted[3] = thisWGClientIPSplitted[3][:stringPositionOfSlash]
 
             sortKey = generateSortKey(thisWGClientIPSplitted)            
             temporaryHostList[3] = sortKey
@@ -228,69 +227,73 @@ with open("network", "r") as networkFile:
 # Read dhcp (clients) config file
 with open("dhcp", "r") as dhcpFile:
     intputFileDHCP = dhcpFile.read()
-    lines = intputFileDHCP.split('\n')
+    lines = intputFileDHCP.splitlines()
+
+    # Tracks whether we're currently inside a "config host" block, so that "option name"/"option ip"
+    # lines belonging to other section types (e.g. "config domain") can't get paired up with each other
+    insideHostSection = 0
 
     # Look for hosts, add them to temporary list
     for thisLine in lines:
-        stringPositionOfHostStarter = thisLine.find("config host")
-        if stringPositionOfHostStarter == 0:
-            hostNumber += 1
-        
-        # Find name of this host
-        stringPositionOfHostIP = thisLine.find("option name")
-        if stringPositionOfHostIP != -1:
-            lineLength = len(thisLine)
-            thisName = thisLine[14:lineLength-1]
-            temporaryHostList[0] = thisName
-            hostNameFound = 1
-        
-        # Find IP of this host
-        stringPositionOfHostIP = thisLine.find("option ip")
-        if stringPositionOfHostIP != -1:
-            lineLength = len(thisLine)
-            thisIP = thisLine[12:lineLength-1]
-            temporaryHostList[1] = thisIP
-            thisIPSplitted = thisIP.split('.')
-            firstThreeOctets = thisIPSplitted[0] + thisIPSplitted[1] + thisIPSplitted[2]
-            temporaryHostList[2] = firstThreeOctets
-            sortKey = generateSortKey(thisIPSplitted)
-            temporaryHostList[3] = sortKey
-            temporaryHostList[5] = "dhcp"
-            hostIPFound = 1
-        
-        # When name and IP of host is found, add details to list
-        if ((hostNameFound) and (hostIPFound)):
-            hosts.append(temporaryHostList)
-            # Reset variables, get ready for finding another interface/network
-            hostNameFound = 0
-            hostIPFound = 0
-            temporaryHostList = ["","","","","",""]
+        if thisLine.find("config ") == 0:
+            insideHostSection = 1 if thisLine.find("config host") == 0 else 0
+
+        if insideHostSection:
+            # Find name of this host
+            stringPositionOfHostIP = thisLine.find("option name")
+            if stringPositionOfHostIP != -1:
+                lineLength = len(thisLine)
+                thisName = thisLine[14:lineLength-1]
+                temporaryHostList[0] = thisName
+                hostNameFound = 1
+
+            # Find IP of this host
+            stringPositionOfHostIP = thisLine.find("option ip")
+            if stringPositionOfHostIP != -1:
+                lineLength = len(thisLine)
+                thisIP = thisLine[12:lineLength-1]
+                temporaryHostList[1] = thisIP
+                thisIPSplitted = thisIP.split('.')
+                firstThreeOctets = buildOctetKey(thisIPSplitted)
+                temporaryHostList[2] = firstThreeOctets
+                sortKey = generateSortKey(thisIPSplitted)
+                temporaryHostList[3] = sortKey
+                temporaryHostList[5] = "dhcp"
+                hostIPFound = 1
+
+            # When name and IP of host is found, add details to list
+            if ((hostNameFound) and (hostIPFound)):
+                hosts.append(temporaryHostList)
+                # Reset variables, get ready for finding another interface/network
+                hostNameFound = 0
+                hostIPFound = 0
+                temporaryHostList = ["","","","","",""]
 
 if importHostsFile in ("y", "yes"):
     # Read hosts (manually added clients) file
     with open("hosts", "r") as hostsFile:
         intputFileHosts = hostsFile.read()
-        lines = intputFileHosts.split('\n')
-        
+        lines = intputFileHosts.splitlines()
+
         # Look for hosts, add them to temporary list
         for thisLine in lines:
+            thisLine = thisLine.strip()
             # Some text editors insert a newline character at the end of the last line, that will give an empty line at the bottom.
             # If the length of this line is 0 or 1, stop processing this line.
             if len(thisLine) <= 1:
                 continue
             stringPositionOfSpace = thisLine.find(" ")
-            hostNumber += 1
-            
+
             # Find name of this host
             thisName = thisLine[0:stringPositionOfSpace]
             temporaryHostList[0] = thisName
-            
+
             # Find IP of this host
             lineLength = len(thisLine)
             thisIP = thisLine[stringPositionOfSpace+1:lineLength]
             temporaryHostList[1] = thisIP
             thisIPSplitted = thisIP.split('.')
-            firstThreeOctets = thisIPSplitted[0] + thisIPSplitted[1] + thisIPSplitted[2]
+            firstThreeOctets = buildOctetKey(thisIPSplitted)
             temporaryHostList[2] = firstThreeOctets
             
             sortKey = generateSortKey(thisIPSplitted)
@@ -320,10 +323,10 @@ for thisInterface in interfacesSorted:
     NwDiagInputText += str(thisInterface[0])
     # If requested, show that this is a WireGuard interface, not a local interface
     if thisInterface[6] == "wg":
-        if WGInterfaceSuffix in ("y", "yes"):
+        if WGInterfaceSuffixLower in ("y", "yes"):
             NwDiagInputText += "-WG"
         else:
-            if WGInterfaceSuffix not in ("n", "no"):
+            if WGInterfaceSuffixLower not in ("n", "no"):
                 NwDiagInputText += WGInterfaceSuffix
  
     # Add network range
