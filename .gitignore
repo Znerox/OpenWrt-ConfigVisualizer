@@ -1,0 +1,18 @@
+# Real OpenWrt config files copied in for local testing. These contain
+# WireGuard private keys and details of your network -- never commit them.
+/network
+/dhcp
+/hosts
+/*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

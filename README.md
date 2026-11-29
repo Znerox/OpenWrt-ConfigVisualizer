@@ -1,39 +1,45 @@
 ## OpenWrt-ConfigVisualizer
-This script is a translation layer that takes standard OpenWrt config files and outputs text that can be passed to [Kroki](https://kroki.io) which will then generate an image or pdf, showing network interfaces, subnets and clients. It currently supports both Ethernet and WireGuard interfaces. (Kroki is using [nwdiag](https://github.com/blockdiag/nwdiag) to generate the image.)
+A small web app that takes standard OpenWrt config files and renders a network diagram image (interfaces, subnets, and clients), using [nwdiag](https://github.com/blockdiag/nwdiag). It currently supports both Ethernet and WireGuard interfaces.
+
 ## Usage
 
-Put NetworkDiagram.py in the same folder as these config files from your OpenWrt device
-````
+### Run with Docker
+
+```
+docker run --rm -p 8000:8000 ghcr.io/znerox/openwrt-configvisualizer:latest
+```
+
+Then open `http://localhost:8000/` in a browser.
+
+### Run locally
+
+```
+pip install -r requirements.txt
+python wsgi.py
+```
+
+Then open `http://localhost:8000/`.
+
+### Using the app
+
+Upload these files from your OpenWrt device:
+```
 /etc/config/network
 /etc/config/dhcp
-````
-Optionally also create a file named "hosts" in the same folder, and populate it in this format
-````
-hostname1 IP1
-hostname2 IP2
-hostname3 IP3
-````
-Run the python script
-````
-python NetworkDiagram.py
-````
-which will output something like tihs
-````
-nwdiag{Internet[shape=cloud];Internet -- OpenWrt;
-  network LAN {
-    address = "192.168.1.x/24";
-    OpenWrt [address = "192.168.1.1"];
-    PC [address = "192.168.1.10"];
-    Server [address = "192.168.1.25"];
-  }
-  network WireGuard_network {
-    address = "10.0.100.1";
-    OpenWrt [address = "10.0.100.1"];
-    Laptop [address = "10.0.100.2"];
-    Phone [address = "10.0.100.3"];
-  }
-}
-````
-This output can be used by Kroki to generate your image. Either directly on [kroki.io](https://kroki.io) or by running Kroki locally, for example by using the official [Docker image](https://hub.docker.com/r/yuzutech/kroki).
-The final result will be something like this:
-![image](https://github.com/user-attachments/assets/514139c8-6a9d-489f-afdd-34639d344ee7)
+```
+Optionally also upload a plain text "hosts" file for clients with a static IP, one per line. Either order works (so an existing `/etc/hosts`-style file can be reused), and `#` comments are ignored:
+```
+hostname1 192.168.1.20
+192.168.1.21 hostname2
+```
+Each client is placed in the network whose subnet contains its IP (the most specific one, if subnets overlap); clients that match no network are left out. Only IPv4 is shown.
+You can optionally give WireGuard networks a name suffix (e.g. `-WG`) to distinguish them from Ethernet networks in the diagram.
+
+Submit the form and the rendered PNG diagram is returned.
+
+## Building the Docker image yourself
+
+```
+docker build -t openwrt-configvisualizer .
+docker run --rm -p 8000:8000 openwrt-configvisualizer
+```

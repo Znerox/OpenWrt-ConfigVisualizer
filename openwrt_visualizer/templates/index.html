@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>OpenWrt Config Visualizer</title>
+  <style>
+    body { font-family: sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 1rem; font-weight: bold; }
+    input[type="file"], input[type="text"] { display: block; margin-top: 0.25rem; }
+    button { margin-top: 1.5rem; padding: 0.5rem 1.25rem; }
+    .error { background: #fdecea; color: #611a15; padding: 0.75rem 1rem; border-radius: 4px; margin-top: 1rem; }
+    .hint { color: #555; font-size: 0.9rem; margin: 0.15rem 0 0; }
+  </style>
+</head>
+<body>
+  <h1>OpenWrt Config Visualizer</h1>
+  <p>Upload your OpenWrt <code>network</code> and <code>dhcp</code> config files to generate a network diagram.</p>
+
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data">
+    <label for="network">network config (required)</label>
+    <input type="file" id="network" name="network" required>
+
+    <label for="dhcp">dhcp config (required)</label>
+    <input type="file" id="dhcp" name="dhcp" required>
+
+    <label for="hosts">hosts file (optional)</label>
+    <input type="file" id="hosts" name="hosts">
+    <p class="hint">Plain text, one "hostname IP" pair per line.</p>
+
+    <label for="wg_suffix">WireGuard interface suffix (optional)</label>
+    <input type="text" id="wg_suffix" name="wg_suffix" placeholder="e.g. -WG">
+    <p class="hint">Appended to WireGuard network names in the diagram. Leave blank for no suffix.</p>
+
+    <button type="submit">Generate diagram</button>
+  </form>
+</body>
+</html>

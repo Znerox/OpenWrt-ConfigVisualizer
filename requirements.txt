@@ -1,0 +1,6 @@
+Flask>=3,<4
+gunicorn>=23,<24
+# nwdiag/blockdiag 3.0.0 predate Pillow 10 and setuptools 81; the shims in
+# openwrt_visualizer/nwdiag_compat.py make them work with current releases.
+nwdiag>=3,<4
+Pillow>=10

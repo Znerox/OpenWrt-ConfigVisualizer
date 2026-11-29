@@ -1,0 +1,59 @@
+name: Docker Image CI
+
+on:
+  push:
+    branches: [ "main" ]
+
+  # Weekly rebuild, to pick up security fixes in the base image and dependencies
+  schedule:
+    - cron: "15 12 * * 1"
+
+jobs:
+
+  test:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.13"
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+        pip install -r requirements-dev.txt
+
+    - name: Run tests
+      run: python -m pytest -rs
+
+  build:
+
+    needs: test
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up QEMU
+      run: docker run --privileged --rm tonistiigi/binfmt --install arm64
+
+    - name: Set up buildx builder
+      run: docker buildx create --use --driver docker-container
+
+    - name: Log in to GitHub Container Registry
+      run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+    - name: Build and push the Docker image
+      run: >
+        docker buildx build .
+        --platform linux/amd64,linux/arm64
+        --tag ghcr.io/znerox/openwrt-configvisualizer:latest
+        --push
