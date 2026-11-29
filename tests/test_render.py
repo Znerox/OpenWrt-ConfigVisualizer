@@ -3,13 +3,15 @@
 import http.server
 import importlib.util
 import os
+import subprocess
+import sys
 import threading
 
 import pytest
 
 from openwrt_visualizer.diagram import build_nwdiag_text
 from openwrt_visualizer.parsing import parse_dhcp, parse_network
-from openwrt_visualizer.render import DEFAULT_FONT_PATH, render_png
+from openwrt_visualizer.render import DEFAULT_FONT_PATH, NWDIAG_SCRIPT, render_png
 
 pytestmark = pytest.mark.skipif(
     importlib.util.find_spec("nwdiag") is None or not os.path.exists(DEFAULT_FONT_PATH),
@@ -29,6 +31,26 @@ def test_renders_png():
 
 def test_missing_font_falls_back_instead_of_failing():
     assert render_png("nwdiag { network n { a; } }", font_path="/missing/font.ttf").startswith(PNG_MAGIC)
+
+
+def test_label_too_big_for_its_box_is_skipped_not_fatal():
+    # Draws straight into a 2px-tall box, which no font size fits; blockdiag
+    # shrinks the font to 0, which current Pillow rejects unless patched.
+    # Runs in a subprocess so the compat patches stay out of the test process.
+    script = f"""
+import runpy, sys
+compat = runpy.run_path({NWDIAG_SCRIPT!r})
+for install in ("_install_pkg_resources_shim", "_install_pillow_shims", "_install_blockdiag_textarea_fix"):
+    compat[install]()
+from blockdiag.imagedraw.png import ImageDrawEx
+from blockdiag.utils import Box
+from blockdiag.utils.fontmap import FontInfo
+drawer = ImageDrawEx("unused.png")
+drawer.set_canvas_size((200, 200))
+drawer.textarea(Box(0, 0, 100, 2), "192.168.1.10", FontInfo("sansserif", {DEFAULT_FONT_PATH!r}, 11))
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.fixture
