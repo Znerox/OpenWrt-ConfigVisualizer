@@ -2,7 +2,7 @@
 A small web app that takes standard OpenWrt config files and renders a network diagram image (interfaces, subnets, and clients), using [nwdiag](https://github.com/blockdiag/nwdiag). It currently supports both Ethernet and WireGuard interfaces.
 
 The final result will be something like this:
-<img width="608" height="732" alt="network-diagram" src="https://github.com/user-attachments/assets/a828694c-4a0d-4e04-9db0-9ee4f275d7d9" />
+<img width="608" height="732" alt="network-diagram" src="https://github.com/user-attachments/assets/7735a782-236e-4349-9c38-eaabef14b9af" />
 
 ## Usage
 
