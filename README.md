@@ -35,7 +35,7 @@ hostname1 192.168.1.20
 Each client is placed in the network whose subnet contains its IP (the most specific one, if subnets overlap); clients that match no network are left out. Only IPv4 is shown.
 You can optionally give WireGuard networks a name suffix (e.g. `-WG`) to distinguish them from Ethernet networks in the diagram.
 
-Submit the form and the rendered PNG diagram is returned.
+Submit the form and the diagram is shown on the page, with a link to download it as a PNG.
 
 ## Building the Docker image yourself
 

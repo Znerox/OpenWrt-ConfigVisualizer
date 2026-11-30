@@ -10,6 +10,8 @@
     button { margin-top: 1.5rem; padding: 0.5rem 1.25rem; }
     .error { background: #fdecea; color: #611a15; padding: 0.75rem 1rem; border-radius: 4px; margin-top: 1rem; }
     .hint { color: #555; font-size: 0.9rem; margin: 0.15rem 0 0; }
+    .result { margin-top: 1.5rem; }
+    .result img { max-width: 100%; height: auto; border: 1px solid #ddd; }
   </style>
 </head>
 <body>
@@ -18,6 +20,13 @@
 
   {% if error %}
   <div class="error">{{ error }}</div>
+  {% endif %}
+
+  {% if diagram_png_base64 %}
+  <section class="result">
+    <img src="data:image/png;base64,{{ diagram_png_base64 }}" alt="Network diagram">
+    <p><a href="data:image/png;base64,{{ diagram_png_base64 }}" download="network-diagram.png">Download PNG</a></p>
+  </section>
   {% endif %}
 
   <form method="post" enctype="multipart/form-data">
@@ -32,7 +41,7 @@
     <p class="hint">Plain text, one "hostname IP" pair per line.</p>
 
     <label for="wg_suffix">WireGuard interface suffix (optional)</label>
-    <input type="text" id="wg_suffix" name="wg_suffix" placeholder="e.g. -WG">
+    <input type="text" id="wg_suffix" name="wg_suffix" placeholder="e.g. -WG" value="{{ wg_suffix or '' }}">
     <p class="hint">Appended to WireGuard network names in the diagram. Leave blank for no suffix.</p>
 
     <button type="submit">Generate diagram</button>

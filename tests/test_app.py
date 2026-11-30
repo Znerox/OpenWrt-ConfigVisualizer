@@ -1,4 +1,6 @@
+import base64
 import io
+import re
 
 import pytest
 
@@ -35,11 +37,16 @@ def test_form_page(client):
     assert b'name="network"' in response.data
 
 
-def test_successful_upload_returns_png(client):
+def test_successful_upload_shows_diagram_with_download_link(client):
     response = upload(client, network=NETWORK, dhcp=DHCP, hosts=b"Printer 192.168.1.20\n")
     assert response.status_code == 200
-    assert response.mimetype == "image/png"
     assert '"NAS"' in client.rendered[0] and '"Printer"' in client.rendered[0]
+
+    # The PNG is embedded in the page, both as the shown image and as the download link
+    page = response.get_data(as_text=True)
+    embedded = re.findall(r'"data:image/png;base64,([A-Za-z0-9+/=]+)"', page)
+    assert len(embedded) == 2 and all(base64.b64decode(e) == b"\x89PNG fake" for e in embedded)
+    assert 'download="network-diagram.png"' in page
 
 
 def test_missing_required_file(client):
