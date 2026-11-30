@@ -31,7 +31,11 @@ def render_png(diag_text: str, *, font_path: str = DEFAULT_FONT_PATH, timeout: f
         png_path = Path(tmp_dir) / "diagram.png"
         diag_path.write_text(diag_text, encoding="utf-8")
 
-        command = [sys.executable, NWDIAG_SCRIPT, "-T", "PNG", "-o", str(png_path), str(diag_path)]
+        # --no-transparency gives a white background instead of a see-through one
+        command = [
+            sys.executable, NWDIAG_SCRIPT, "-T", "PNG", "--no-transparency",
+            "-o", str(png_path), str(diag_path),
+        ]
         # Without a font, nwdiag falls back to Pillow's built-in one, which only
         # covers basic Latin text -- so a missing font degrades instead of failing
         if os.path.exists(font_path):

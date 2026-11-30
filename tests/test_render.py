@@ -2,6 +2,7 @@
 
 import http.server
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -27,6 +28,14 @@ def test_renders_png():
     )
     hosts = peers + parse_dhcp("config host\n\toption name 'NAS'\n\toption ip '192.168.1.10'\n")
     assert render_png(build_nwdiag_text(interfaces, hosts)).startswith(PNG_MAGIC)
+
+
+def test_background_is_white_not_transparent():
+    from PIL import Image
+
+    png = render_png("nwdiag { network n { a; } }")
+    with Image.open(io.BytesIO(png)) as image:
+        assert image.convert("RGBA").getpixel((0, 0)) == (255, 255, 255, 255)
 
 
 def test_missing_font_falls_back_instead_of_failing():
