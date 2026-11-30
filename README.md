@@ -1,6 +1,9 @@
 ## OpenWrt-ConfigVisualizer
 A small web app that takes standard OpenWrt config files and renders a network diagram image (interfaces, subnets, and clients), using [nwdiag](https://github.com/blockdiag/nwdiag). It currently supports both Ethernet and WireGuard interfaces.
 
+The final result will be something like this:
+<img width="608" height="732" alt="network-diagram" src="https://github.com/user-attachments/assets/a828694c-4a0d-4e04-9db0-9ee4f275d7d9" />
+
 ## Usage
 
 ### Run with Docker
@@ -43,6 +46,3 @@ Submit the form and the diagram is shown on the page, with a link to download it
 docker build -t openwrt-configvisualizer .
 docker run --rm -p 8000:8000 openwrt-configvisualizer
 ```
-
-The final result will be something like this:
-<img width="608" height="732" alt="network-diagram" src="https://github.com/user-attachments/assets/a828694c-4a0d-4e04-9db0-9ee4f275d7d9" />
