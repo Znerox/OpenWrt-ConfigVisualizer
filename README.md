@@ -43,3 +43,6 @@ Submit the form and the diagram is shown on the page, with a link to download it
 docker build -t openwrt-configvisualizer .
 docker run --rm -p 8000:8000 openwrt-configvisualizer
 ```
+
+The final result will be something like this:
+<img width="608" height="732" alt="network-diagram" src="https://github.com/user-attachments/assets/a828694c-4a0d-4e04-9db0-9ee4f275d7d9" />
